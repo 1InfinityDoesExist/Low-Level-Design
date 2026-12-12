@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.codivora.education.04.04_lru_cache</groupId>
+    <artifactId>lru-cache-examples</artifactId>
+    <version>1.0.0</version>
+  </parent>
+  <artifactId>thread-safe-lru</artifactId>
+  <dependencies>
+    <dependency>
+      <groupId>com.codivora.education.04.04_lru_cache</groupId>
+      <artifactId>lru-cache</artifactId>
+      <version>1.0.0</version>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter</artifactId>
+    </dependency>
+  </dependencies>
+</project>
