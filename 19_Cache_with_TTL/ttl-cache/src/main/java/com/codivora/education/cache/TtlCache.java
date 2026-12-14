@@ -81,15 +81,14 @@ public final class TtlCache<K, V> implements Cache<K, V> {
   }
 
   public int evictExpired() {
-    int evicted = 0;
     long now = clock.nanoTime();
-    for (Map.Entry<K, CacheEntry<V>> entry : map.entrySet()) {
-      if (entry.getValue().isExpired(now)
-          && removeIfSame(entry.getKey(), entry.getValue(), RemovalCause.EXPIRED)) {
-        evicted++;
-      }
-    }
-    return evicted;
+    return (int)
+        map.entrySet().stream()
+            .filter(
+                entry ->
+                    entry.getValue().isExpired(now)
+                        && removeIfSame(entry.getKey(), entry.getValue(), RemovalCause.EXPIRED))
+            .count();
   }
 
   public int evictExpiredSampled(int sampleSize, int maxRounds) {
@@ -121,12 +120,15 @@ public final class TtlCache<K, V> implements Cache<K, V> {
 
   private void evictOne(K insertedKey) {
     long now = clock.nanoTime();
-    for (Map.Entry<K, CacheEntry<V>> entry : map.entrySet()) {
-      if (!entry.getKey().equals(insertedKey)
-          && entry.getValue().isExpired(now)
-          && removeIfSame(entry.getKey(), entry.getValue(), RemovalCause.EXPIRED)) {
-        return;
-      }
+    boolean expiredRemoved =
+        map.entrySet().stream()
+            .anyMatch(
+                entry ->
+                    !entry.getKey().equals(insertedKey)
+                        && entry.getValue().isExpired(now)
+                        && removeIfSame(entry.getKey(), entry.getValue(), RemovalCause.EXPIRED));
+    if (expiredRemoved) {
+      return;
     }
     Optional<K> victim = policy.evictionCandidate();
     if (victim.isPresent() && !victim.get().equals(insertedKey)) {

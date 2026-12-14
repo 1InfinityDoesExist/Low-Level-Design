@@ -18,10 +18,13 @@ import com.codivora.education.paymentgw.retry.RetryPolicy;
 import com.codivora.education.paymentgw.routing.ProcessorRouter;
 import com.codivora.education.paymentgw.webhook.WebhookEvent;
 import com.codivora.education.paymentgw.webhook.WebhookHandler;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BiFunction;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -33,6 +36,8 @@ public class PaymentGateway {
   private final WebhookHandler webhookHandler;
   private final Map<String, Transaction> transactions = new ConcurrentHashMap<>();
   private final AtomicLong sequence = new AtomicLong();
+  private final Map<ProviderOutcome, BiFunction<ProviderResponse, Integer, Optional<AuthResult>>>
+      outcomeHandlers = new EnumMap<>(ProviderOutcome.class);
 
   public PaymentGateway(
       ProcessorRouter router,
@@ -45,6 +50,21 @@ public class PaymentGateway {
     this.ledger = ledger;
     this.retryPolicy = retryPolicy;
     this.webhookHandler = webhookHandler;
+    outcomeHandlers.put(
+        ProviderOutcome.APPROVED,
+        (response, attempt) -> Optional.of(AuthResult.approved(response.providerRef(), attempt)));
+    outcomeHandlers.put(
+        ProviderOutcome.DECLINED,
+        (response, attempt) -> Optional.of(AuthResult.declined(response.message(), attempt)));
+    outcomeHandlers.put(ProviderOutcome.ERROR, this::retryOrUnavailable);
+  }
+
+  private Optional<AuthResult> retryOrUnavailable(ProviderResponse response, int attempt) {
+    if (attempt < retryPolicy.maxAttempts()) {
+      retryPolicy.backoff(attempt);
+      return Optional.empty();
+    }
+    return Optional.of(AuthResult.unavailable(response.message(), attempt));
   }
 
   public Transaction authorize(PaymentRequest request) {
@@ -159,21 +179,10 @@ public class PaymentGateway {
     for (int attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
         ProviderResponse response = provider.authorize(request);
-        switch (response.outcome()) {
-          case APPROVED -> {
-            return AuthResult.approved(response.providerRef(), attempt);
-          }
-          case DECLINED -> {
-            return AuthResult.declined(response.message(), attempt);
-          }
-          case ERROR -> {
-            if (attempt < maxAttempts) {
-              retryPolicy.backoff(attempt);
-              continue;
-            }
-            return AuthResult.unavailable(response.message(), attempt);
-          }
-          default -> throw new IllegalStateException("unknown outcome");
+        Optional<AuthResult> settled =
+            outcomeHandlers.get(response.outcome()).apply(response, attempt);
+        if (settled.isPresent()) {
+          return settled.get();
         }
       } catch (ProviderTimeoutException timeout) {
         ProviderResponse verified = provider.status(request.idempotencyKey());

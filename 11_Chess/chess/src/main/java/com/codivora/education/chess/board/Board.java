@@ -6,6 +6,9 @@ import com.codivora.education.chess.piece.King;
 import com.codivora.education.chess.piece.Piece;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 public final class Board {
   public static final int SIZE = 8;
@@ -44,28 +47,22 @@ public final class Board {
   }
 
   public Position findKing(Color color) {
-    for (int row = 0; row < SIZE; row++) {
-      for (int col = 0; col < SIZE; col++) {
-        Piece piece = grid[row][col];
-        if (piece instanceof King && piece.color() == color) {
-          return new Position(row, col);
-        }
-      }
-    }
-    throw new IllegalStateException("no " + color + " king on the board");
+    return positions()
+        .filter(position -> pieceAt(position) instanceof King king && king.color() == color)
+        .findFirst()
+        .orElseThrow(() -> new IllegalStateException("no " + color + " king on the board"));
   }
 
   public List<PlacedPiece> piecesOf(Color color) {
-    List<PlacedPiece> found = new ArrayList<>();
-    for (int row = 0; row < SIZE; row++) {
-      for (int col = 0; col < SIZE; col++) {
-        Piece piece = grid[row][col];
-        if (piece != null && piece.color() == color) {
-          found.add(new PlacedPiece(new Position(row, col), piece));
-        }
-      }
-    }
-    return found;
+    return positions()
+        .filter(position -> pieceAt(position) != null && pieceAt(position).color() == color)
+        .map(position -> new PlacedPiece(position, pieceAt(position)))
+        .collect(Collectors.toCollection(ArrayList::new));
+  }
+
+  public static Stream<Position> positions() {
+    return IntStream.range(0, SIZE * SIZE)
+        .mapToObj(index -> new Position(index / SIZE, index % SIZE));
   }
 
   public Board copy() {

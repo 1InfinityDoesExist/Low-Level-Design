@@ -3,16 +3,20 @@ package com.codivora.education.paymentgw.provider;
 import com.codivora.education.paymentgw.domain.Money;
 import com.codivora.education.paymentgw.domain.PaymentMethod;
 import java.util.Arrays;
+import java.util.EnumMap;
 import java.util.Map;
 import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 
 public final class SimulatedProvider implements PaymentProvider {
   private final String name;
   private final Set<PaymentMethod> supported;
+  private final Map<ProviderBehavior, Function<ProviderRequest, ProviderResponse>> behaviors =
+      new EnumMap<>(ProviderBehavior.class);
   private final Queue<ProviderBehavior> script = new ConcurrentLinkedQueue<>();
   private final Map<String, ProviderResponse> chargesByKey = new ConcurrentHashMap<>();
   private final AtomicInteger refCounter = new AtomicInteger();
@@ -22,6 +26,26 @@ public final class SimulatedProvider implements PaymentProvider {
   public SimulatedProvider(String name, Set<PaymentMethod> supported) {
     this.name = name;
     this.supported = Set.copyOf(supported);
+    behaviors.put(
+        ProviderBehavior.APPROVE,
+        request -> record(request.idempotencyKey(), ProviderResponse.approved(newRef())));
+    behaviors.put(
+        ProviderBehavior.DECLINE,
+        request ->
+            record(request.idempotencyKey(), ProviderResponse.declined("insufficient funds")));
+    behaviors.put(
+        ProviderBehavior.ERROR, request -> ProviderResponse.error("processor 503 unavailable"));
+    behaviors.put(
+        ProviderBehavior.TIMEOUT_CHARGED,
+        request -> {
+          record(request.idempotencyKey(), ProviderResponse.approved(newRef()));
+          throw new ProviderTimeoutException(name + " timed out (charge actually succeeded)");
+        });
+    behaviors.put(
+        ProviderBehavior.TIMEOUT_LOST,
+        request -> {
+          throw new ProviderTimeoutException(name + " timed out (nothing charged)");
+        });
   }
 
   public SimulatedProvider script(ProviderBehavior... behaviors) {
@@ -60,18 +84,7 @@ public final class SimulatedProvider implements PaymentProvider {
       return existing;
     }
     ProviderBehavior behavior = nextBehavior();
-    return switch (behavior) {
-      case APPROVE -> record(request.idempotencyKey(), ProviderResponse.approved(newRef()));
-      case DECLINE ->
-          record(request.idempotencyKey(), ProviderResponse.declined("insufficient funds"));
-      case ERROR -> ProviderResponse.error("processor 503 unavailable");
-      case TIMEOUT_CHARGED -> {
-        record(request.idempotencyKey(), ProviderResponse.approved(newRef()));
-        throw new ProviderTimeoutException(name + " timed out (charge actually succeeded)");
-      }
-      case TIMEOUT_LOST ->
-          throw new ProviderTimeoutException(name + " timed out (nothing charged)");
-    };
+    return behaviors.get(behavior).apply(request);
   }
 
   @Override

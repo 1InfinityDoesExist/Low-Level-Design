@@ -1,6 +1,7 @@
 package com.codivora.education.atm.cash;
 
 import com.codivora.education.atm.domain.Denomination;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.Optional;
@@ -16,9 +17,7 @@ public final class BoundedDpDispenseStrategy implements DispenseStrategy {
     Denomination[] denominations = Denomination.values();
     int count = denominations.length;
     int[][] minNotes = new int[count + 1][rupees + 1];
-    for (int[] row : minNotes) {
-      java.util.Arrays.fill(row, UNREACHABLE);
-    }
+    Arrays.stream(minNotes).forEach(row -> Arrays.fill(row, UNREACHABLE));
     minNotes[0][0] = 0;
     for (int i = 1; i <= count; i++) {
       int value = denominations[i - 1].rupees();

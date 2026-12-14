@@ -26,14 +26,12 @@ public final class DebtSimplifier {
             .thenComparing(NetBalance::party);
     PriorityQueue<NetBalance> debtors = new PriorityQueue<>(byMagnitudeThenName);
     PriorityQueue<NetBalance> creditors = new PriorityQueue<>(byMagnitudeThenName);
-    for (Map.Entry<String, Money> entry : netBalances.entrySet()) {
-      NetBalance balance = new NetBalance(entry.getKey(), entry.getValue());
-      if (balance.owes()) {
-        debtors.add(balance);
-      } else if (balance.isOwed()) {
-        creditors.add(balance);
-      }
-    }
+    List<NetBalance> balances =
+        netBalances.entrySet().stream()
+            .map(entry -> new NetBalance(entry.getKey(), entry.getValue()))
+            .toList();
+    balances.stream().filter(NetBalance::owes).forEach(debtors::add);
+    balances.stream().filter(NetBalance::isOwed).forEach(creditors::add);
 
     List<Transaction> settlements = new ArrayList<>();
     while (!debtors.isEmpty() && !creditors.isEmpty()) {

@@ -152,20 +152,12 @@ public final class MoveValidator {
   }
 
   private boolean hasLegalMove(Color color, Board board, MoveHistory history) {
-    for (PlacedPiece placed : board.piecesOf(color)) {
-      for (int row = 0; row < Board.SIZE; row++) {
-        for (int col = 0; col < Board.SIZE; col++) {
-          Position to = new Position(row, col);
-          if (placed.position().equals(to)) {
-            continue;
-          }
-          if (validate(board, placed.position(), to, color, history).legal()) {
-            return true;
-          }
-        }
-      }
-    }
-    return false;
+    return board.piecesOf(color).stream()
+        .anyMatch(
+            placed ->
+                Board.positions()
+                    .filter(to -> !placed.position().equals(to))
+                    .anyMatch(to -> validate(board, placed.position(), to, color, history).legal()));
   }
 
   private int promotionRow(Color turn) {

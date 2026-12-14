@@ -9,6 +9,7 @@ import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ExecutorService;
@@ -70,13 +71,11 @@ public final class NotificationDispatcher {
   }
 
   private SendTask pollHighestPriority() {
-    for (Priority priority : Priority.values()) {
-      SendTask task = lanes.get(priority).poll();
-      if (task != null) {
-        return task;
-      }
-    }
-    return null;
+    return Arrays.stream(Priority.values())
+        .map(priority -> lanes.get(priority).poll())
+        .filter(Objects::nonNull)
+        .findFirst()
+        .orElse(null);
   }
 
   private void process(SendTask task) {

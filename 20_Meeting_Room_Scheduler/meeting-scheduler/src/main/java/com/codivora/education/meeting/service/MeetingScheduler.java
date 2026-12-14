@@ -101,18 +101,17 @@ public class MeetingScheduler {
   }
 
   public List<String> availableRooms(TimeInterval interval, int capacity, Set<Feature> features) {
-    List<String> free = new ArrayList<>();
-    for (Room room : rooms.values()) {
-      if (!room.fits(capacity, features)) {
-        continue;
-      }
-      synchronized (room) {
-        if (room.calendar().isFree(interval)) {
-          free.add(room.id());
-        }
-      }
+    return rooms.values().stream()
+        .filter(room -> room.fits(capacity, features))
+        .filter(room -> isFreeLocked(room, interval))
+        .map(Room::id)
+        .toList();
+  }
+
+  private static boolean isFreeLocked(Room room, TimeInterval interval) {
+    synchronized (room) {
+      return room.calendar().isFree(interval);
     }
-    return free;
   }
 
   public List<Meeting> listByUser(String userId) {

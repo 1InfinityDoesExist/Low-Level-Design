@@ -5,6 +5,7 @@ import com.codivora.education.parkinglot.domain.ParkingSpotManager;
 import com.codivora.education.parkinglot.domain.SpotType;
 import com.codivora.education.parkinglot.domain.Vehicle;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 public final class NearestFirstAssignment implements SpotAssignmentStrategy {
   @Override
@@ -16,15 +17,11 @@ public final class NearestFirstAssignment implements SpotAssignmentStrategy {
         .orElse(Optional.empty());
   }
 
-  private Optional<ParkingSpot> claim(SpotType type, Vehicle vehicle, ParkingSpotManager manager) {
-    Optional<ParkingSpot> candidate = manager.pollFree(type);
-    while (candidate.isPresent()) {
-      ParkingSpot spot = candidate.get();
-      if (spot.assign(vehicle)) {
-        return Optional.of(spot);
-      }
-      candidate = manager.pollFree(type);
-    }
-    return Optional.empty();
+  static Optional<ParkingSpot> claim(SpotType type, Vehicle vehicle, ParkingSpotManager manager) {
+    return Stream.generate(() -> manager.pollFree(type))
+        .takeWhile(Optional::isPresent)
+        .map(Optional::get)
+        .filter(spot -> spot.assign(vehicle))
+        .findFirst();
   }
 }

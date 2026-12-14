@@ -124,15 +124,14 @@ public class HotelService {
   }
 
   public int releaseExpiredHolds(Instant now) {
-    int released = 0;
-    for (Booking booking : bookings.values()) {
-      if (booking.isHoldExpired(now)) {
-        booking.cancel();
-        availability.releaseRange(booking.roomType().id(), booking.range());
-        released++;
-      }
-    }
-    return released;
+    List<Booking> expired =
+        bookings.values().stream().filter(booking -> booking.isHoldExpired(now)).toList();
+    expired.forEach(
+        booking -> {
+          booking.cancel();
+          availability.releaseRange(booking.roomType().id(), booking.range());
+        });
+    return expired.size();
   }
 
   public Booking require(String bookingId) {

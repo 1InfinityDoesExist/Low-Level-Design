@@ -8,6 +8,15 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 public final class DisplayBoard implements SpotObserver {
+  private static final Map<SpotEvent, Integer> FREE_DELTA = new EnumMap<>(SpotEvent.class);
+
+  static {
+    FREE_DELTA.put(SpotEvent.ASSIGNED, -1);
+    FREE_DELTA.put(SpotEvent.OUT_OF_SERVICE, -1);
+    FREE_DELTA.put(SpotEvent.RELEASED, 1);
+    FREE_DELTA.put(SpotEvent.RESTORED, 1);
+  }
+
   private final Map<SpotType, AtomicInteger> freeCounts = new EnumMap<>(SpotType.class);
 
   public DisplayBoard() {
@@ -20,10 +29,7 @@ public final class DisplayBoard implements SpotObserver {
 
   @Override
   public void onChange(String spotId, SpotType type, SpotEvent event) {
-    switch (event) {
-      case ASSIGNED, OUT_OF_SERVICE -> freeCounts.get(type).decrementAndGet();
-      case RELEASED, RESTORED -> freeCounts.get(type).incrementAndGet();
-    }
+    freeCounts.get(type).addAndGet(FREE_DELTA.get(event));
   }
 
   public int freeCount(SpotType type) {

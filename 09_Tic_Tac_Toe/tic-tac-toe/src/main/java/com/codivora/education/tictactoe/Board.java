@@ -1,6 +1,7 @@
 package com.codivora.education.tictactoe;
 
 import java.util.Arrays;
+import java.util.stream.Collectors;
 
 public final class Board {
   private final int size;
@@ -17,9 +18,7 @@ public final class Board {
     }
     this.size = size;
     this.cells = new Symbol[size][size];
-    for (Symbol[] row : cells) {
-      Arrays.fill(row, Symbol.EMPTY);
-    }
+    Arrays.stream(cells).forEach(row -> Arrays.fill(row, Symbol.EMPTY));
     this.rowSums = new int[size];
     this.colSums = new int[size];
   }
@@ -90,16 +89,12 @@ public final class Board {
   }
 
   public String render() {
-    StringBuilder sb = new StringBuilder();
-    for (int r = 0; r < size; r++) {
-      for (int c = 0; c < size; c++) {
-        sb.append(cells[r][c] == Symbol.EMPTY ? "." : cells[r][c].name());
-        if (c < size - 1) {
-          sb.append(' ');
-        }
-      }
-      sb.append('\n');
-    }
-    return sb.toString();
+    return Arrays.stream(cells)
+        .map(
+            row ->
+                Arrays.stream(row)
+                    .map(symbol -> symbol == Symbol.EMPTY ? "." : symbol.name())
+                    .collect(Collectors.joining(" ", "", "\n")))
+        .collect(Collectors.joining());
   }
 }

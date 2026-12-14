@@ -38,12 +38,6 @@ public class SeatLockManager {
   }
 
   public int sweepExpired(Show show, Instant now) {
-    int released = 0;
-    for (ShowSeat seat : show.showSeats()) {
-      if (seat.releaseIfExpired(now)) {
-        released++;
-      }
-    }
-    return released;
+    return (int) show.showSeats().stream().filter(seat -> seat.releaseIfExpired(now)).count();
   }
 }

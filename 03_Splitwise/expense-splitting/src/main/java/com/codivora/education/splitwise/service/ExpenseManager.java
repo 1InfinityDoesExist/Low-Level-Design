@@ -107,11 +107,13 @@ public class ExpenseManager {
       throw new IllegalArgumentException(command.paidBy() + " is not a member of the group");
     }
     SplitInput split = command.split();
-    for (String participant : split.participants()) {
-      if (!group.hasMember(participant)) {
-        throw new IllegalArgumentException(participant + " is not a member of the group");
-      }
-    }
+    split.participants().stream()
+        .filter(participant -> !group.hasMember(participant))
+        .findFirst()
+        .ifPresent(
+            participant -> {
+              throw new IllegalArgumentException(participant + " is not a member of the group");
+            });
     return splitFactory.split(command.total(), split);
   }
 

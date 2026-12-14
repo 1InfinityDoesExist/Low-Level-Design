@@ -2,9 +2,11 @@ package com.codivora.education.elevator.domain;
 
 import com.codivora.education.elevator.scheduling.SchedulingStrategy;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.stream.Stream;
 
 public final class ElevatorController {
   private final List<ElevatorCar> cars;
@@ -36,11 +38,7 @@ public final class ElevatorController {
   }
 
   public void drainAndDispatch() {
-    HallCall call = pending.poll();
-    while (call != null) {
-      dispatch(call);
-      call = pending.poll();
-    }
+    Stream.generate(pending::poll).takeWhile(Objects::nonNull).forEach(this::dispatch);
   }
 
   public void step() {

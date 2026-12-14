@@ -9,6 +9,7 @@ import com.codivora.education.vendingmachine.state.OutOfServiceState;
 import com.codivora.education.vendingmachine.state.SoldOutState;
 import com.codivora.education.vendingmachine.state.VendingState;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -65,12 +66,7 @@ public final class VendingMachine {
 
   public Money refundInserted() {
     List<Denomination> coins = new ArrayList<>();
-    insertedCoins.forEach(
-        (denom, count) -> {
-          for (int i = 0; i < count; i++) {
-            coins.add(denom);
-          }
-        });
+    insertedCoins.forEach((denom, count) -> coins.addAll(Collections.nCopies(count, denom)));
     bank.withdraw(coins);
     lastRefund = balance;
     insertedCoins.clear();

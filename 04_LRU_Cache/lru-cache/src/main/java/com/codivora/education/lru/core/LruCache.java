@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 public final class LruCache<K, V> {
   private final int capacity;
@@ -75,11 +77,9 @@ public final class LruCache<K, V> {
   }
 
   public List<K> recencyOrder() {
-    List<K> order = new ArrayList<>();
-    for (Node<K, V> node = head.next; node != tail; node = node.next) {
-      order.add(node.key);
-    }
-    return order;
+    return Stream.iterate(head.next, node -> node != tail, node -> node.next)
+        .map(node -> node.key)
+        .collect(Collectors.toCollection(ArrayList::new));
   }
 
   private void moveToFront(Node<K, V> node) {

@@ -8,13 +8,25 @@ import com.codivora.education.pubsub.backpressure.DropNewPolicy;
 import com.codivora.education.pubsub.backpressure.DropOldestPolicy;
 import com.codivora.education.pubsub.domain.Message;
 import com.codivora.education.pubsub.domain.Subscriber;
+import java.util.EnumMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 public final class Broker {
   public static final String DEAD_LETTER_TOPIC = "__dead_letter__";
+
+  private static final Map<BackpressureMode, Function<Consumer<Message>, BackpressurePolicy>>
+      policyFactories = new EnumMap<>(BackpressureMode.class);
+
+  static {
+    policyFactories.put(BackpressureMode.BLOCK_PUBLISHER, sink -> new BlockPublisherPolicy());
+    policyFactories.put(BackpressureMode.DROP_OLDEST, sink -> new DropOldestPolicy());
+    policyFactories.put(BackpressureMode.DROP_NEW, sink -> new DropNewPolicy());
+    policyFactories.put(BackpressureMode.TO_DLQ, DeadLetterPolicy::new);
+  }
 
   private final Map<String, Topic> topics = new ConcurrentHashMap<>();
   private final Map<String, Subscription> subscriptions = new ConcurrentHashMap<>();
@@ -98,11 +110,6 @@ public final class Broker {
 
   private BackpressurePolicy resolvePolicy(
       BackpressureMode mode, Consumer<Message> deadLetterSink) {
-    return switch (mode) {
-      case BLOCK_PUBLISHER -> new BlockPublisherPolicy();
-      case DROP_OLDEST -> new DropOldestPolicy();
-      case DROP_NEW -> new DropNewPolicy();
-      case TO_DLQ -> new DeadLetterPolicy(deadLetterSink);
-    };
+    return policyFactories.get(mode).apply(deadLetterSink);
   }
 }

@@ -5,8 +5,11 @@ import com.codivora.education.fooddelivery.domain.Location;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 public final class GridGeoIndex implements GeoIndex {
   private final double cellSize;
@@ -35,31 +38,24 @@ public final class GridGeoIndex implements GeoIndex {
   public List<DeliveryAgent> nearby(Location location) {
     int cx = cellCoord(location.lat());
     int cy = cellCoord(location.lng());
-    for (int radius = 1; radius <= maxRings; radius++) {
-      List<DeliveryAgent> found = withinRadius(cx, cy, radius);
-      if (!found.isEmpty()) {
-        return found;
-      }
-    }
-    return List.of();
+    return IntStream.rangeClosed(1, maxRings)
+        .mapToObj(radius -> withinRadius(cx, cy, radius))
+        .filter(found -> !found.isEmpty())
+        .findFirst()
+        .orElse(List.of());
   }
 
   private List<DeliveryAgent> withinRadius(int cx, int cy, int radius) {
-    List<DeliveryAgent> out = new ArrayList<>();
-    for (int dx = -radius; dx <= radius; dx++) {
-      for (int dy = -radius; dy <= radius; dy++) {
-        Set<DeliveryAgent> set = grid.get(key(cx + dx, cy + dy));
-        if (set == null) {
-          continue;
-        }
-        for (DeliveryAgent agent : set) {
-          if (agent.isAvailable()) {
-            out.add(agent);
-          }
-        }
-      }
-    }
-    return out;
+    return IntStream.rangeClosed(-radius, radius)
+        .boxed()
+        .flatMap(
+            dx ->
+                IntStream.rangeClosed(-radius, radius)
+                    .mapToObj(dy -> grid.get(key(cx + dx, cy + dy))))
+        .filter(Objects::nonNull)
+        .flatMap(Set::stream)
+        .filter(DeliveryAgent::isAvailable)
+        .collect(Collectors.toCollection(ArrayList::new));
   }
 
   private Set<DeliveryAgent> bucket(long cell) {

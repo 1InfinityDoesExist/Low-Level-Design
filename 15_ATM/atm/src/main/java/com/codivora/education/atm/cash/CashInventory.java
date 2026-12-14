@@ -29,12 +29,13 @@ public final class CashInventory {
   }
 
   public synchronized void remove(Map<Denomination, Integer> plan) {
-    for (Map.Entry<Denomination, Integer> entry : plan.entrySet()) {
-      int available = notes.getOrDefault(entry.getKey(), 0);
-      if (available < entry.getValue()) {
-        throw new InsufficientCashException("cassette " + entry.getKey() + " ran short");
-      }
-    }
+    plan.entrySet().stream()
+        .filter(entry -> notes.getOrDefault(entry.getKey(), 0) < entry.getValue())
+        .findFirst()
+        .ifPresent(
+            entry -> {
+              throw new InsufficientCashException("cassette " + entry.getKey() + " ran short");
+            });
     plan.forEach((denomination, count) -> notes.merge(denomination, -count, Integer::sum));
   }
 }

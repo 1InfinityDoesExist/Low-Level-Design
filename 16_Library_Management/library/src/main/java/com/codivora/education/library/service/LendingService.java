@@ -130,12 +130,12 @@ public final class LendingService {
   }
 
   private BookCopy claimAvailableCopy(Book book) {
-    for (BookCopy copy : book.copies()) {
-      if (copy.claim()) {
-        return copy;
-      }
-    }
-    throw new NoCopyAvailableException(
-        "all copies of '" + book.title() + "' are out; reserve to join the queue");
+    return book.copies().stream()
+        .filter(BookCopy::claim)
+        .findFirst()
+        .orElseThrow(
+            () ->
+                new NoCopyAvailableException(
+                    "all copies of '" + book.title() + "' are out; reserve to join the queue"));
   }
 }

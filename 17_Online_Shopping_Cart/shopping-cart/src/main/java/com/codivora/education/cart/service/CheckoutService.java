@@ -16,6 +16,7 @@ import com.codivora.education.cart.pricing.PriceBreakdown;
 import com.codivora.education.cart.pricing.PricingPipeline;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Service;
@@ -55,14 +56,14 @@ public class CheckoutService {
   }
 
   private List<PriceChange> revalidatePrices(Cart cart) {
-    List<PriceChange> drift = new ArrayList<>();
-    for (CartItem item : cart.items()) {
-      Product product = catalog.require(item.productId());
-      if (!product.currentPrice().equals(item.unitPriceAtAdd())) {
-        drift.add(new PriceChange(item.productId(), item.unitPriceAtAdd(), product.currentPrice()));
-      }
-    }
-    return drift;
+    return cart.items().stream().map(this::priceDrift).flatMap(Optional::stream).toList();
+  }
+
+  private Optional<PriceChange> priceDrift(CartItem item) {
+    Product product = catalog.require(item.productId());
+    return Optional.of(product.currentPrice())
+        .filter(current -> !current.equals(item.unitPriceAtAdd()))
+        .map(current -> new PriceChange(item.productId(), item.unitPriceAtAdd(), current));
   }
 
   private void claimStockOrThrow(Cart cart) {

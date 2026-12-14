@@ -5,8 +5,11 @@ import com.codivora.education.ridesharing.domain.Location;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 public final class GridGeoIndex implements GeoIndex {
   private final double cellSize;
@@ -50,13 +53,11 @@ public final class GridGeoIndex implements GeoIndex {
   @Override
   public List<Driver> nearby(Location location) {
     CellId center = cellOf(location);
-    for (int radius = 1; radius <= maxRings; radius++) {
-      List<Driver> found = withinRadius(center, radius);
-      if (!found.isEmpty()) {
-        return found;
-      }
-    }
-    return List.of();
+    return IntStream.rangeClosed(1, maxRings)
+        .mapToObj(radius -> withinRadius(center, radius))
+        .filter(found -> !found.isEmpty())
+        .findFirst()
+        .orElse(List.of());
   }
 
   @Override
@@ -65,21 +66,16 @@ public final class GridGeoIndex implements GeoIndex {
   }
 
   private List<Driver> withinRadius(CellId center, int radius) {
-    List<Driver> out = new ArrayList<>();
-    for (int dx = -radius; dx <= radius; dx++) {
-      for (int dy = -radius; dy <= radius; dy++) {
-        Set<Driver> set = grid.get(new CellId(center.x() + dx, center.y() + dy));
-        if (set == null) {
-          continue;
-        }
-        for (Driver driver : set) {
-          if (driver.isAvailable()) {
-            out.add(driver);
-          }
-        }
-      }
-    }
-    return out;
+    return IntStream.rangeClosed(-radius, radius)
+        .boxed()
+        .flatMap(
+            dx ->
+                IntStream.rangeClosed(-radius, radius)
+                    .mapToObj(dy -> grid.get(new CellId(center.x() + dx, center.y() + dy))))
+        .filter(Objects::nonNull)
+        .flatMap(Set::stream)
+        .filter(Driver::isAvailable)
+        .collect(Collectors.toCollection(ArrayList::new));
   }
 
   private Set<Driver> bucket(CellId cell) {

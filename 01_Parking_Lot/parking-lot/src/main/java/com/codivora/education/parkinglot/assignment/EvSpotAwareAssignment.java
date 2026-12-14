@@ -11,16 +11,11 @@ import java.util.Optional;
 public final class EvSpotAwareAssignment implements SpotAssignmentStrategy {
   @Override
   public Optional<ParkingSpot> findAndReserve(Vehicle vehicle, ParkingSpotManager manager) {
-    for (SpotType type : protectEvSpotsLast(vehicle.requiredSpotTypes())) {
-      Optional<ParkingSpot> spot = manager.pollFree(type);
-      while (spot.isPresent()) {
-        if (spot.get().assign(vehicle)) {
-          return spot;
-        }
-        spot = manager.pollFree(type);
-      }
-    }
-    return Optional.empty();
+    return protectEvSpotsLast(vehicle.requiredSpotTypes()).stream()
+        .map(type -> NearestFirstAssignment.claim(type, vehicle, manager))
+        .filter(Optional::isPresent)
+        .findFirst()
+        .orElse(Optional.empty());
   }
 
   private List<SpotType> protectEvSpotsLast(List<SpotType> requested) {

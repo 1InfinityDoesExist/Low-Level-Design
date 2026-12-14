@@ -3,10 +3,18 @@ package com.codivora.education.paymentgw.webhook;
 import com.codivora.education.paymentgw.domain.Transaction;
 import com.codivora.education.paymentgw.domain.TransactionState;
 import com.codivora.education.paymentgw.ledger.Ledger;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class WebhookHandler {
+  private static final Map<String, TransactionState> TARGETS =
+      Map.of(
+          "payment.authorized", TransactionState.AUTHORIZED,
+          "payment.captured", TransactionState.CAPTURED,
+          "payment.failed", TransactionState.FAILED,
+          "payment.refunded", TransactionState.REFUNDED);
+
   private final Set<String> seenEvents = ConcurrentHashMap.newKeySet();
 
   public String apply(WebhookEvent event, Transaction transaction, Ledger ledger) {
@@ -16,7 +24,7 @@ public final class WebhookHandler {
     if (!seenEvents.add(event.eventId())) {
       return "ignored: duplicate event " + event.eventId();
     }
-    TransactionState target = targetFor(event.type());
+    TransactionState target = TARGETS.get(event.type());
     if (target == null) {
       return "ignored: unknown event type " + event.type();
     }
@@ -28,13 +36,4 @@ public final class WebhookHandler {
     return "applied: " + from + " -> " + target;
   }
 
-  private TransactionState targetFor(String type) {
-    return switch (type) {
-      case "payment.authorized" -> TransactionState.AUTHORIZED;
-      case "payment.captured" -> TransactionState.CAPTURED;
-      case "payment.failed" -> TransactionState.FAILED;
-      case "payment.refunded" -> TransactionState.REFUNDED;
-      default -> null;
-    };
-  }
 }
